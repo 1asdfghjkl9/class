@@ -64,6 +64,7 @@ export class BattleScene {
     this.ultId = this.opts.ultId || (saveData.settings && saveData.settings.ultId) || 'bomb';
     this.stageCfg = null;
     this.isStage = false;
+    this.cabinetAnim = null;   // 豆汁柜打开动画 { t, duration }
   }
 
   // ===== 初始化 =====
@@ -394,6 +395,12 @@ export class BattleScene {
   // ===== 主更新 =====
   _update(dt) {
     this.time += dt;
+
+    // 豆汁柜打开动画推进
+    if (this.cabinetAnim) {
+      this.cabinetAnim.t += dt;
+      if (this.cabinetAnim.t >= this.cabinetAnim.duration) this.cabinetAnim = null;
+    }
 
     // 画面震动衰减
     if (this.shake.duration > 0) {
@@ -1128,6 +1135,14 @@ export class BattleScene {
     } else if (skill.type === 'aoe') {
       if (skill.effect === 'obstacle') {
         this._placeObstacle();
+      } else if (skill.id === 'orange') {
+        // 豆汁：从蓝色柜子里拿出一包豆汁，再扔出去
+        const cab = this._cabinetPos();
+        this._spawnProjectile(
+          { x: cab.x, y: cab.top + cab.h * 0.4, radius: 0 },
+          angle, speed, dmg, color, null, skill, opts
+        );
+        this.cabinetAnim = { t: 0, duration: 0.6 };
       } else {
         this._spawnProjectile(this.player, angle, speed, dmg, color, null, skill, opts);
       }
@@ -2631,6 +2646,9 @@ export class BattleScene {
     // 背景
     this._renderBackground(ctx);
 
+    // 蓝色豆汁柜（背景装饰，玩家前方）
+    this._renderCabinet(ctx);
+
     // 地形
     this._renderTerrain(ctx);
 
@@ -3123,6 +3141,106 @@ export class BattleScene {
       ctx.fill();
     }
   }
+  // ===== 蓝色豆汁柜（豆汁技能来源）=====
+  _cabinetPos() {
+    // 柜子固定在场景左侧，玩家出生点左后方
+    return { x: 115, top: CONFIG.GROUND_Y - 140, w: 90, h: 140 };
+  }
+
+  _renderCabinet(ctx) {
+    const c = this._cabinetPos();
+    const gy = CONFIG.GROUND_Y;
+    const open = !!(this.cabinetAnim);
+    const left = c.x - c.w / 2;
+    const top = c.top;
+
+    // 地面阴影
+    ctx.fillStyle = 'rgba(0,0,0,0.2)';
+    ctx.beginPath();
+    ctx.ellipse(c.x, gy, c.w * 0.62, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 柜体（蓝色渐变）
+    const bodyGrad = ctx.createLinearGradient(left, 0, left + c.w, 0);
+    bodyGrad.addColorStop(0, '#2E5FBF');
+    bodyGrad.addColorStop(0.5, '#4A7BD0');
+    bodyGrad.addColorStop(1, '#22468C');
+    ctx.fillStyle = bodyGrad;
+    ctx.fillRect(left, top, c.w, c.h);
+    ctx.strokeStyle = '#1B3A6B';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(left, top, c.w, c.h);
+
+    // 顶板
+    ctx.fillStyle = '#5A8AE0';
+    ctx.fillRect(left - 7, top - 9, c.w + 14, 12);
+    ctx.strokeStyle = '#1B3A6B';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(left - 7, top - 9, c.w + 14, 12);
+
+    // 柜脚
+    ctx.fillStyle = '#1B3A6B';
+    ctx.fillRect(left + 5, gy - 5, 12, 5);
+    ctx.fillRect(left + c.w - 17, gy - 5, 12, 5);
+
+    // 柜门区
+    const doorW = c.w / 2 - 2;
+    const doorTop = top + 7;
+    const doorH = c.h - 12;
+    if (open) {
+      // 打开状态：柜内黑暗 + 一包豆汁
+      ctx.fillStyle = '#101E3C';
+      ctx.fillRect(left + 3, doorTop, c.w - 6, doorH);
+      // 柜内搁板
+      ctx.fillStyle = '#27406E';
+      ctx.fillRect(left + 6, top + c.h * 0.62, c.w - 12, 4);
+      // 一包豆汁（放在搁板上）
+      const packX = c.x;
+      const packY = top + c.h * 0.62 - 22;
+      ctx.fillStyle = '#E9E5D2';
+      ctx.beginPath();
+      ctx.roundRect(packX - 17, packY, 34, 44, 5);
+      ctx.fill();
+      ctx.strokeStyle = '#C9C4A5';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      // 豆汁袋封口
+      ctx.fillStyle = '#C9C4A5';
+      ctx.fillRect(packX - 17, packY, 34, 9);
+      ctx.strokeStyle = '#8A7F5A';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(packX - 17, packY, 34, 9);
+      // 豆汁字样
+      ctx.fillStyle = '#7A6F4A';
+      ctx.font = 'bold 14px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('豆汁', packX, packY + 30);
+      ctx.textBaseline = 'alphabetic';
+    } else {
+      // 关闭状态：两扇门 + 把手
+      ctx.fillStyle = '#3D6FC9';
+      ctx.fillRect(left + 3, doorTop, doorW, doorH);
+      ctx.fillRect(left + 3 + doorW + 4, doorTop, doorW, doorH);
+      ctx.strokeStyle = '#1B3A6B';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(left + 3, doorTop, doorW, doorH);
+      ctx.strokeRect(left + 3 + doorW + 4, doorTop, doorW, doorH);
+      // 把手
+      ctx.fillStyle = '#FFD666';
+      ctx.beginPath();
+      ctx.arc(c.x - 7, top + c.h * 0.5, 3.5, 0, Math.PI * 2);
+      ctx.arc(c.x + 7, top + c.h * 0.5, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 柜顶标签「豆汁」
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('豆汁', c.x, top - 13);
+  }
+
   _renderSubjectDecor(ctx, gy) {
     // 统一映射到学科 key（pe/chinese/art/math/english）
     const subjectMap = { jin: 'math', han: 'chinese', wu: 'english', ding: 'art', huang: 'pe' };
@@ -4256,6 +4374,42 @@ export class BattleScene {
 
       const wid = proj.weaponId;
       const ang = proj.angle || 0;
+
+      // 豆汁技能专属弹道：一包豆汁从柜子飞出
+      if (proj.skillData && proj.skillData.id === 'orange') {
+        ctx.save();
+        ctx.translate(proj.x, proj.y);
+        ctx.rotate(ang + Math.sin(proj.age * 10) * 0.4);
+        ctx.globalAlpha = sourceStealthed ? 0.5 : 1;
+        // 豆汁袋主体（软包装）
+        const g = ctx.createLinearGradient(-proj.radius, 0, proj.radius, 0);
+        g.addColorStop(0, '#E9E5D2');
+        g.addColorStop(0.5, '#F5F2E4');
+        g.addColorStop(1, '#D8D3BE');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.roundRect(-proj.radius * 1.5, -proj.radius * 2, proj.radius * 3, proj.radius * 4, 4);
+        ctx.fill();
+        ctx.strokeStyle = '#C9C4A5';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // 封口
+        ctx.fillStyle = '#C9C4A5';
+        ctx.fillRect(-proj.radius * 1.5, -proj.radius * 2, proj.radius * 3, proj.radius * 0.9);
+        ctx.strokeStyle = '#8A7F5A';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(-proj.radius * 1.5, -proj.radius * 2, proj.radius * 3, proj.radius * 0.9);
+        // 豆汁字样
+        ctx.fillStyle = '#7A6F4A';
+        ctx.font = `bold ${proj.radius * 1.1}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('豆汁', 0, proj.radius * 0.3);
+        ctx.textBaseline = 'alphabetic';
+        ctx.restore();
+        this._drawTrail(ctx, proj, '#C9C4A5', 3, sourceStealthed);
+        continue;
+      }
 
       // 武器专属弹道特效
       if (wid === 'pen_gun') {
