@@ -59,12 +59,12 @@ export const SKILLS = {
     color: '#FF9800', icon: '出', isTracking: false,
   },
   orange: {
-    id: 'orange', name: '不知哪儿来的橘子', type: 'aoe',
+    id: 'orange', name: '豆汁', type: 'aoe',
     ap: 3, cdMax: 7, baseDamage: 4200, aoeRadius: 130,
-    desc: '落点 130 半径内造成 4200 伤',
+    desc: '从蓝色柜子里拿出一包豆汁扔出去，落点 130 半径内造成 4200 伤',
     unlock: 'progress', unlockText: '通关任意一条学科线',
     unlockCond: { type: 'subject', value: 1 },
-    color: '#FFA726', icon: '橘', isTracking: false,
+    color: '#C9C4A5', icon: '豆', isTracking: false,
   },
 
   // ===== 碎片合成解锁 =====
